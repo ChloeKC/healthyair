@@ -1,0 +1,12 @@
+{
+    "selected_model": "Random Forest",
+    "selection_metric": "Evaluation Macro F1",
+    "feature_count": 48,
+    "excluded_features": [
+        "NMHC(GT)"
+    ],
+    "training_rows": 5398,
+    "evaluation_rows": 1156,
+    "test_rows_reserved": 1158,
+    "model_path": "/home/chloekc/datahandling/healthyair/models/selected_model.joblib"
+}
