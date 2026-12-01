@@ -1,319 +1,364 @@
-# Healthy Air Analysis & Alerts
-
-### Project Overview
-
-Healthy Air is a machine learning project that analyses air quality data, categorises quality levels, predicts air-quality category one hour into the future. The classification task uses historical environmental measurements from the UCI Air Quality Dataset. Hourly air quality measurements collected from a monitoring device located in an urban Italian environment between March 2004 and February 2005. Ethical considerations include potential bias arising from data collected at a single location.
-
-A reproducible design, the data pipeline obtains the raw dataset and stores it in Google Cloud Storage. This dataset will be retained unchanged, separately from processed datasets so that the processing steps can be reproduced. GCS will be used for object storage, with clear paths/versioning for the raw and processed data. Python scripts/notebooks will document the data acquisition, exploration, cleaning, storage and splitting procedures. For example, the creation of chronological train/evaluation/test datasets for time aware predictions. Ultimately, the project will investigate whether machine-learning classification can predict air quality categories, (GOOD/MODERATE/POOR) for an urban area, using recent environmental measurements. “What is the air quality now and what prediction in an hour’s time?”
-
-### Sample classification task, with time-aware prediction:
-
-Current time: 12:00 
-↓
-Information available at 12:00 
-↓
-CO, NO₂, NOx, benzene, temperature,
-humidity, previous measurements, 
-time features 
-↓
-Model 
-↓
-Predicted category at 13:00 
-↓
-GOOD / MODERATE / POOR/
-
-### Project Pipeline
-
-Raw Data(GCS)
-↓
-Validation
-↓
-Data Quality Checks
-↓
-Cleaning & Transformation
-↓
-Target-Label Creation
-↓
-Feature Engineering
-↓
-Train / Validation / Test Splits
-↓
-Model-Ready Dataset
-
-### Project Structure
-
-healthyair/
-│
-├── data
-│   ├── features
-│   │   └── air_quality_features.parquet
-│   ├── processed
-│   │   ├── air_quality_cleaned.csv
-│   │   ├── air_quality_cleaned.parquet
-│   │   ├── cross_validation
-│   │   ├── evaluation.parquet
-│   │   ├── test.parquet
-│   │   └── train.parquet
-│   └── raw
-│       └── AirQualityUCI.csv
-├── environment.yml
-├── image.png
-├── milestones
-│   ├── Milestone 2.docx
-│   └── Milestone1.docx
-├── notebooks
-│   ├── Untitled.ipynb
-│   ├── data_cleaning.ipynb
-│   ├── data_exploration.ipynb
-│   ├── data_storage_gcs.ipynb
-│   ├── feature_engineering.ipynb
-│   ├── model_training.ipynb
-│   └── model_training_mlflow.ipynb
-├── reports
-│   ├── HealthyAirBibliography.rtf
-│   └── learning_curve.png
-├── requirements.txt
-├── src
-│   ├── config.py
-│   ├── data_cleaning.py
-│   ├── data_quality.py
-│   ├── data_splits.py
-│   ├── feature_engineering.py
-│   ├── gcs_storage.py
-│   ├── gcs_utils.py
-│   ├── modelling.py
-│   ├── pipeline.py
-│   └── training_pipeline.py
-└── tests
-|    └── tests.py
-│
-├── environment.yml
-│
-├── .env.example
-|
-├── requirements.txt
-|
-├── README.md
-|
-└── .gitignore
+# HealthyAir — Air Quality Category Prediction
+
+**HealthyAir** is a data engineering and machine-learning project that uses historical environmental measurements to classify air quality and predict the air-quality category one hour ahead. It is built around a time-aware workflow, reproducible preprocessing, chronological data partitions, feature engineering, model comparison, and experiment tracking.
+
+ **Project question:** Given measurements available now and historical context, what air-quality category is likely to be observed in the next hour?
+
+## Project status
+
+The project has progressed from data preparation into model development and experiment tracking.
+
+| Stage | Status |
+|---|---|
+| Raw dataset acquisition and storage | Implemented |
+| Data exploration and quality assessment | Implemented |
+| Cleaning and timestamp handling | Implemented |
+| Chronological train/evaluation/test partitions | Implemented |
+| Next-hour target creation | Implemented |
+| Historical and time-based feature engineering | Implemented |
+| Baseline and model comparison | Implemented (Dummy, Logistic Regression, Random Forest) |
+| Time-series cross-validation | Implemented using 8 folds and a one-observation gap |
+| Random Forest hyperparameter search | In progress |
+| MLflow experiment tracking | Configured locally |
+| Final test-set evaluation | Reserved for final model selection and reporting |
 
-### Requirements and Setup
+## Prediction task
 
-Clone repo
-↓
-Create .env from .env.example
-↓
-Configure GCP project + bucket
-↓
-Authenticate
-↓
-Run data_storage_gcs.ipynb or pipeline.py
-↓
-Generate processed/features datasets
-↓
-Train model
+HealthyAir creates a classification target for the **following hour**. The model uses information available at the prediction time, including environmental measurements, historical measurements, and time-related features. The target classes are:
 
-The project can be reproduced locally or Full GCS Pipeline This option reproduces the project's complete MLOps workflow.
+- `GOOD`
+- `MODERATE`
+- `POOR`
 
-First clone the repository:
+Concept:
 
-git clone https://github.com/ChloeKC/healthyair.git
+```text
+Measurements available at 12:00
+        │
+        ├── Current pollutant/sensor readings
+        ├── Historical measurements (lags and rolling features)
+        └── Time-related features
+        │
+        ▼
+   Classification model
+        │
+        ▼
+Predicted air-quality category for 13:00
+        GOOD / MODERATE / POOR
+```
 
-OR
+## Dataset
 
-https://github.com/ChloeKC/healthyair/archive/refs/heads/main.zip
+The project uses the **UCI Air Quality (AirQualityUCI) dataset**, containing hourly air-quality and meteorological measurements from an urban monitoring location in Italy, collected in 2004–2005.
 
-Then:
+- Original repository: [UCI Machine Learning Repository — Air Quality](https://archive.ics.uci.edu/dataset/387/air+quality)
+- Dataset mirror: [Kaggle — UCI Air Quality Dataset](https://www.kaggle.com/datasets/dakshbhalala/uci-air-quality-dataset/data)
 
-Using a Python virtual environment
+The dataset represents one monitoring location and a historical period. Consequently, its patterns may not generalise to other locations, sensor configurations, seasons, or present-day conditions.
 
+### Data quality and cleaning
 
+The workflow includes timestamp parsing and validation, checks for missingness and data quality, handling the dataset's `-200` missing-value sentinel, removal of unusable columns, and retention of missing values where appropriate for downstream modelling. Missing predictor values are handled within the modelling pipeline rather than by fitting imputation on the complete dataset.
 
-### Running HealthyAir
+## Pipeline and workflow
 
+The notebooks are designed to document the stages of the workflow:
 
-*Option 1:* Local Mode
+```text
+Raw data
+   │
+   ▼
+Data exploration, validation and quality checks
+   │
+   ▼
+Cleaning and transformation
+   │
+   ▼
+Next-hour target creation
+   │
+   ▼
+Chronological train / evaluation / test split
+   │
+   ▼
+Feature engineering (historical lags, rolling stats, time features)
+   │
+   ▼
+Model training and cross-validation
+   │
+   ▼
+Model comparison and tuning
+   │
+   ▼
+Final evaluation on test split
+```
 
-The repository includes local copies of the dataset and generated artefacts, no Google Cloud setup is required.
+### Chronological data partitions
 
-All datasets necessary to reproduce the analysis are included in the repository.
+The data is partitioned in chronological order rather than randomly. The held-out evaluation and test periods are later in time than the training period, to reflect predicting future observations from past data.
 
-*Option 2:* Google Cloud Storage Mode
+Current split sizes:
 
-Configure Google Cloud Project and Storage Bucket by creating a .env file from .env.example.
+| Split | Observation | Start time | End time |
+|---|---:|---|---|
+| Train | 5,398 | 2004-03-10 18:00 | 2004-12-21 17:00 |
+| Evaluation | 1,156 | 2004-12-21 19:00 | 2005-02-14 03:00 |
+| Test | 1,158 | 2005-02-14 05:00 | 2005-04-04 13:00 |
 
-### Option 1. Python Virtual Environment (Local)
+The next-hour target is aligned with its target timestamp, and observations whose target would cross a partition boundary are excluded from the relevant split. Partition  and target-boundary checks have been performed.
 
-1. Open a terminal in the project folder:
+### Cross-validation
 
-   cd healthyair
+Model selection uses TimeSeriesSplit with 8 folds and `gap=1` on the training partition. This preserves chronological ordering and leaves a gap between training and validation portions of each fold. Cross-validation is conducted on the training period; the evaluation split is used for model comparison after training, and the test partition remains unused for final evaluation.
 
-2. Create a virtual environment:
+## Feature engineering
 
-   python -m venv .venv
+The engineered predictors include:
 
-3. Activate the environment:
+- Current sensor, pollutant and environmental measurements.
+- Historical lags (including previous one- and two-hour measurements).
+- Rolling statistics using preceding observations (i.e, three-hour rolling mean).
+- Time features such as hour, day of week, month, day of year, and weekend.
 
-   .venv\Scripts\Activate.ps1
-   or
-   source .venv/bin/activate
+Rolling and lag features are based on historical information. Missing feature values are retained and imputed within the model pipeline. The highly incomplete `NMHC(GT)` feature is excluded from modelling. Target and timestamp metadata are not used as predictors.
 
-4. Install project requirements:
+## Models
 
-   pip install -r requirements.txt
+The current model comparison includes:
 
-5. Start JupyterLab
+| Model | Purpose |
+|---|---|
+| Dummy Classifier (most frequent) | Baseline for comparison |
+| Logistic Regression | Linear classification baseline with scaling and class weighting |
+| Random Forest | Non-linear model with class weighting |
 
-   jupyter lab
+Preprocessing is kept inside Scikit-learn pipelines to ensure that imputation (and scaling where required) is fitted on training data within each validation fold. Class weighting is used to help address class imbalance, particularly the small proportion of `POOR` observations in the training split.
 
+### Random Forest tuning
 
+Random Forest hyperparameter tuning is performed using training-only cross-validation with a small grid of settings including:
 
-### Option 2 — Python Virtual Environment (GCS)
+- Number of trees (`n_estimators`)
+- Maximum tree depth (`max_depth`)
+- Minimum samples per leaf (`min_samples_leaf`)
 
-1. Open a terminal in the project folder:
-
-   cd healthyair
-
-2. Create a virtual environment:
-
-   python -m venv .venv
-
-3. Activate the environment:
-
-   .venv\Scripts\Activate.ps1
-   or
-   source .venv/bin/activate
-
-4. Install project requirements:
-
-   pip install -r requirements.txt
-
-5. Create a Google Cloud Project.
-   Create a Google Cloud Storage bucket.
-
-6. Copy .env.example to .env.
-
-   cp .env.example .env
-
-7. Update:
-   PROJECT_ID=your-project-id BUCKET_NAME=your-bucket-name LOCATION=EU
-
-8. Authenticate:
-
-   gcloud auth login
-   gcloud auth application-default login
-
-10. Start JupyterLab
-
-   jupyter lab
-
-**Software**
-
-Windows, macOS or Linux
-
-Python 3.12.3
-
-Github
-
-JupyterLab
-
-**Python libraries**
-
-NumPy
-Pandas
-Matplotlib
-SciPy
-Scikit-learn
-JupyterLab
-IPykernel
-Google Cloud Storage
-Google Cloud BigQuery
-gcsfs
-
-### Google Cloud - Optional Google Cloud Storage Configuration 
-
-Google Cloud Storage (GCS)
-
-BigQuery
-
-Google Cloud Application Default Credentials can be configured using:
-
-gcloud auth login
-
-gcloud auth application-default login
-
-gcloud config set project healthy-air-analysis
-
-gcloud services enable storage.googleapis.com
-
-
-### Dataset
-
-The project uses the UCI Air Quality Dataset.
-Hourly air quality measurements collected from a monitoring device located in an urban Italian environment between March 2004 and February 2005.
-
-URL: https://www.kaggle.com/datasets/dakshbhalala/uci-air-quality-dataset/data
-
-Dataset: Air Quality (AirQualityUCI) Dataset
-
-Original Source: UCI Machine Learning Repository
-Archive: https://archive.ics.uci.edu/dataset/387/air+quality
-
-
-Stored Data GCS:
-
-gs://BUCKET/
-
-├── raw/
-
-│   ── uci-air-quality/
-
-│       ── v1/
-
-│           ── AirQualityUCI.csv
-
-└── processed/
-
-|         ── v1/
-    
-|         ── airquality.parquet
-
-### GitHub
-
-After making changes:
-
-git status
-git add .
-git commit -m "..."
-git push
+The configuration is selected using **mean cross-validation Macro F1**, rather than accuracy alone, to account for the class imbalance.
 
 ### Reproducibility
 
-HealthyAir provides two environment setup options:
+A fixed seed, `RANDOM_STATE = 42`, is used for stochastic model components where applicable. Chronological partitions and `TimeSeriesSplit` do not require a random seed.
 
-requirements.txt — users using standard Python and venv
+## Model comparison — current cross-validation results
 
-environment.yml — setup for users using Conda, etc.
+The following results are from the current eight-fold time-series cross-validation on the training split, before final tuned-model verification.
 
-python3 data_storage_gcs.py (Linux)
+| Model | CV Accuracy | CV Macro F1  | CV Macro Precision | CV Macro Recall |
+|---|---:|---:|---:|---:|
+| Logistic Regression | 0.821 ± 0.050 | 0.648 ± 0.086 | 0.642 | 0.745 |
+| Random Forest | 0.837 ± 0.032 | 0.644 ± 0.109 | 0.632 | 0.683 |
+| Dummy (most frequent) | 0.511 ± 0.129 | 0.235 ± 0.043 | 0.179 | 0.354 |
 
-python data_storage_gcs.py
+Accuracy alone can conceal poor performance on minority classes (POOR). Macro-averaged metrics give each category equal weight, making Macro F1 a useful model-selection metric for this three-class, imbalanced task. These are CV results, not final test results.
 
-### Overall Shell User Guide 
+## Experiment tracking with MLflow
 
-User
+MLflow is used to track modelling experiments, parameters, metrics, and model artefacts. Experiment runs can be compared through the MLflow UI.
+
+For local tracking, start the MLflow server from the project environment and point it at the same tracking database URI used by the notebook. The database location is environment-specific and should not be committed as a personal absolute path.
+
+Example (adjust the URI to match your configured tracking database):
+
+```bash
+mlflow server \
+  --backend-store-uri sqlite:///mlflow.db \
+  --host 127.0.0.1 \
+  --port 5000
+```
+
+Then open [http://127.0.0.1:5000](http://127.0.0.1:5000) in a browser. If your notebook uses a different SQLite file or path, use that exact URI in the server command so the UI displays the same experiments.
+
+## Repository structure
+
+```text
+healthyair/
+├── data/
+│   ├── raw/                 # Original dataset
+│   ├── processed/            # Cleaned data and chronological partitions
+│   └── features/             # Engineered model-ready features
+├── notebooks/
+│   ├── data_exploration.ipynb
+│   ├── data_cleaning.ipynb
+│   ├── data_storage_gcs.ipynb
+│   ├── feature_engineering.ipynb
+│   └── model_training*.ipynb
+├── src/                      # Reusable Python modules for pipeline stages
+├── tests/                     # Tests
+├── reports/                    # Project reports, figures, references
+├── environment.yml              # Conda environment specification
+├── requirements.txt              # pip dependencies
+├── .env.example                 # Configuration template (no credentials)
+└── README.md
+```
+
+## Setup
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/ChloeKC/healthyair.git
+cd healthyair
+```
+
+Alternatively, download the repository as a ZIP from GitHub.
+
+### 2. Create and activate an environment
+
+Using Python's virtual environment:
 
 
-   ├── Clone HealthyAir
+```bash
+python -m venv .venv
+```
 
-   ├── Create Python .venv
+Activate it:
 
-   ├── pip install -r requirements.txt
 
-   ├── Authenticate to Google Cloud
+**Windows PowerShell**
+```powershell
+.venv\Scripts\Activate.ps1
+```
 
-   ├── Access HealthyAir GCS bucket
+**Linux / macOS / WSL**
+```bash
+source .venv/bin/activate
+```
 
-   └── Run pipeline
-   
+### 3. Install dependencies
 
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+If you prefer Conda and the project environment file is maintained for your platform:
+
+```bash
+conda env create -f environment.yml
+conda activate healthy_air
+```
+
+### 4. Launch JupyterLab
+
+```bash
+jupyter lab
+```
+
+## Running the project
+
+### Local workflow
+
+The notebooks provide the main documented workflow. Run them in sequence, using the locally available dataset and outputs where provided:
+
+1. `data_exploration.ipynb` — inspect the dataset and understand its structure and quality.
+2. `data_cleaning.ipynb` — parse timestamps, clean data, and perform data-quality checks.
+3. `data_storage_gcs.ipynb` — create the next-hour target and chronological partitions; optionally use GCS storage.
+4. `feature_engineering.ipynb` — generate historical and time-based predictors and align them with the data partitions.
+5. `model_training*.ipynb` — train and compare models, run time-series CV and tune model parameters.
+
+Notebook names and execution order should be checked against the current repository as it evolves.
+
+
+## Optional Google Cloud Storage (GCS)
+
+GCS supports storing the raw dataset and processed outputs separately from local working files. Cloud usage is optional for the local workflow.
+
+1. Create or select a Google Cloud project and a Cloud Storage bucket.
+2. Copy the environment template:
+
+   ```bash
+   cp .env.example .env
+   ```
+3. Set your own project and bucket configuration in `.env` (do not commit secrets):
+
+   ```dotenv
+   PROJECT_ID=your-project-id
+   BUCKET_NAME=your-bucket-name
+   LOCATION=EU
+   ```
+4. Install and configure the Google Cloud CLI if needed, then authenticate:
+
+   ```bash
+   gcloud auth login
+   gcloud auth application-default login
+   gcloud config set project YOUR_PROJECT_ID
+   gcloud services enable storage.googleapis.com
+   ```
+5. Run the GCS-enabled notebook or pipeline entry point supported by your checkout.
+
+Never commit credentials, service-account keys, or the real `.env` file. Review `.gitignore` before committing.
+
+## Data storage layout
+
+A suggested bucket layout separates the immutable raw file from versioned processing outputs:
+
+```text
+gs://YOUR_BUCKET/
+├── raw/
+│   └── uci-air-quality/
+│       └── v1/
+│           └── AirQualityUCI.csv
+└── processed/
+    └── v1/
+        ├── cleaned data
+        ├── chronological splits
+        └── engineered features
+```
+
+The exact object names depend on the configuration used by the current pipeline.
+
+## Dependencies and tools
+
+- Python
+- JupyterLab / IPykernel
+- NumPy, Pandas, SciPy
+- Matplotlib
+- Scikit-learn
+- MLflow
+- Google Cloud Storage client libraries / `gcsfs` (for cloud mode)
+- Google Cloud CLI (for GCS authentication)
+
+The repository provides `requirements.txt` for pip and `environment.yml` for Conda-based setup. Use the environment definitions as the source of truth for exact package versions.
+
+
+## Limitations and responsible use
+
+- **Single monitoring location:** Data is from one urban location in Italy; models may not generalise to other locations.
+- **Historical data:** Measurements from 2004–2005 do not represent current air quality or sensor technology.
+- **Class imbalance:** `POOR` observations are relatively rare in the training data, which complicates classification.
+- **Sensor and missing-data limitations:** Missing or imperfect sensor readings may affect feature quality and model predictions.
+- **Prediction horizon:** This is a one-hour-ahead classification experiment, not a validated operational forecasting service.
+- **Not a health or regulatory instrument:** Outputs should not be used as a substitute for official monitoring, public-health guidance, or regulatory measurements.
+
+## Reproducibility and version control
+
+To help reproduce the workflow:
+
+- Use the dependency files (`requirements.txt` or `environment.yml`) to set up the environment.
+- Keep the raw data unchanged and separate from cleaned data and derived features.
+- Run preprocessing and feature engineering in the documented order.
+- Preserve the chronological partitioning and training-only cross-validation design.
+- Use the fixed random seed where stochastic model components are used.
+- Track model parameters, metrics, and artefacts in MLflow.
+- Do not use the test partition during model selection or tuning.
+
+Typical Git workflow:
+
+```bash
+git status
+git add README.md
+git commit -m "Update HealthyAir project documentation"
+git push
+```
+
+## Acknowledgements
+
+Dataset: [UCI Machine Learning Repository — Air Quality](https://archive.ics.uci.edu/dataset/387/air+quality).
