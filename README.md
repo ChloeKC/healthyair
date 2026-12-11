@@ -147,6 +147,38 @@ The configuration is selected using **mean cross-validation Macro F1**, rather t
 
 A fixed seed, `RANDOM_STATE = 42`, is used for stochastic model components where applicable. Chronological partitions and `TimeSeriesSplit` do not require a random seed.
 
+## Reproducibility
+
+```
+- Python version.
+- Package versions.
+- Random seeds.
+- Dataset source and version.
+- Chronological split boundaries.
+- Feature columns and preprocessing.
+- Model parameters.
+- Git commit.
+- MLflow tracking configuration.
+```
+
+```
+numpy
+pandas
+scipy
+pyarrow
+matplotlib
+seaborn
+scikit-learn
+joblib
+mlflow
+skops
+google-cloud-storage
+gcsfs
+python-dotenv
+jupyterlab
+ipykernel
+```
+
 ## Model comparison — current cross-validation results
 
 The following results are from the current eight-fold time-series cross-validation on the training split, before final tuned-model verification.
@@ -163,9 +195,7 @@ Accuracy alone can conceal poor performance on minority classes (POOR). Macro-av
 
 MLflow is used to track modelling experiments, parameters, metrics, and model artefacts. Experiment runs can be compared through the MLflow UI.
 
-For local tracking, start the MLflow server from the project environment and point it at the same tracking database URI used by the notebook. The database location is environment-specific and should not be committed as a personal absolute path.
-
-Example (adjust the URI to match your configured tracking database):
+For local tracking, start the MLflow server from the project environment and point it at the same tracking database URI used by the notebook. The database location is environment-specific and not committed as a personal absolute path.
 
 ```bash
 mlflow server \
@@ -210,25 +240,19 @@ cd healthyair
 
 Alternatively, download the repository as a ZIP from GitHub.
 
-### 2. Create and activate an environment
+### 2. Create and activate Python virtual environment
 
-Using Python's virtual environment:
-
+**Windows Shell**
 
 ```bash
-python -m venv .venv
-```
-
-Activate it:
-
-
-**Windows PowerShell**
-```powershell
+py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
 **Linux / macOS / WSL**
+
 ```bash
+python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
@@ -237,13 +261,6 @@ source .venv/bin/activate
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
-
-If you prefer Conda and the project environment file is maintained for your platform:
-
-```bash
-conda env create -f environment.yml
-conda activate healthy_air
 ```
 
 ### 4. Launch JupyterLab
@@ -262,10 +279,9 @@ The notebooks provide the main documented workflow. Run them in sequence, using 
 2. `data_cleaning.ipynb` — parse timestamps, clean data, and perform data-quality checks.
 3. `data_storage_gcs.ipynb` — create the next-hour target and chronological partitions; optionally use GCS storage.
 4. `feature_engineering.ipynb` — generate historical and time-based predictors and align them with the data partitions.
-5. `model_training*.ipynb` — train and compare models, run time-series CV and tune model parameters.
+5. `model_training.ipynb` — train and compare models, run time-series CV and tune model parameters.
 
 Notebook names and execution order should be checked against the current repository as it evolves.
-
 
 ## Optional Google Cloud Storage (GCS)
 
@@ -293,8 +309,6 @@ GCS supports storing the raw dataset and processed outputs separately from local
    gcloud services enable storage.googleapis.com
    ```
 5. Run the GCS-enabled notebook or pipeline entry point supported by your checkout.
-
-Never commit credentials, service-account keys, or the real `.env` file. Review `.gitignore` before committing.
 
 ## Data storage layout
 
